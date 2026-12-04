@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>포켓몬 실루엣 퀴즈</title>
+  <style>
+:root{--bg:#12131a;--surface:#1c1e2b;--line:#2f3247;--text:#eeece6;--muted:#9296ab;--red:#ff4d4d;--gold:#f5c24c;--ok:#5fd39a;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.6}
+.top{max-width:700px;margin:0 auto;padding:32px 20px 0}
+h1{font-size:2rem;margin:0;display:flex;align-items:center;gap:12px}
+h2{font-size:1.4rem;margin:0 0 12px}
+.ball{width:34px;height:34px;border-radius:50%;border:3px solid var(--text);background:linear-gradient(#ff4d4d 46%,var(--text) 46% 54%,#fff 54%);position:relative;flex:none}
+.ball::after{content:"";position:absolute;inset:0;margin:auto;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--text)}
+main{max-width:700px;margin:0 auto;padding:0 20px 80px}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;padding:12px 28px}
+.status{padding:12px 16px;border-left:4px solid var(--muted);background:var(--surface);margin:16px 0;border-radius:0 8px 8px 0}
+.status.loading{border-color:var(--gold)}.status.error,.status.bad{border-color:var(--bad)}.status.ok{border-color:var(--ok)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;margin:24px 0}
+.center{text-align:center}.muted{color:var(--muted)}.big{font-size:2.6rem;margin:0}
+.qhead{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.combo{color:var(--gold)}
+.stage{background:radial-gradient(circle,#ffe8a3,#f5c24c);border-radius:12px;margin:14px 0;padding:10px}
+.stage img{width:100%;max-height:300px;aspect-ratio:1;object-fit:contain;display:block;transition:filter .5s}
+.stage img.sil{filter:brightness(0)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.opt{padding:14px;font-weight:700}
+.opt:hover:not(:disabled){border-color:var(--gold)}
+.opt.right{background:var(--ok);color:#06210f;border-color:var(--ok)}
+.opt.wrong{background:var(--bad);color:#2a0606;border-color:var(--bad)}
+#qNext{display:block;margin:0 auto}
+#rWrong{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}
+#rWrong figure{margin:0;width:84px;font-size:.8rem}
+#rWrong img{width:84px;background:var(--bg);border-radius:8px}
+@media(max-width:600px){h1{font-size:1.5rem}.opts{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1><span class="ball"></span>포켓몬 실루엣 퀴즈</h1>
+  </header>
+
+  <main>
+    <p id="status" class="status loading" style="display:none"></p>
+
+    <!-- 시작 화면 -->
+    <section id="quizStart" class="box center" style="display:none">
+      <h2>이 포켓몬은 누구?</h2>
+      <p>실루엣만 보고 이름을 맞혀보세요.<br>총 10문제, 연속 정답이면 보너스 점수!</p>
+      <p class="muted">최고 점수 <b id="bestScore">0</b>점</p>
+      <button id="startQuiz" class="primary" type="button">시작하기</button>
+    </section>
+
+    <!-- 문제 화면 -->
+    <section id="quizPlay" class="box" style="display:none">
+      <div class="qhead"><span id="qNo"></span><span id="qCombo" class="combo"></span><span id="qScore"></span></div>
+      <div class="stage"><img id="qImg" class="sil" alt="실루엣 퀴즈 이미지"></div>
+      <p id="qMsg" class="status"></p>
+      <div id="qOpts" class="opts"></div>
+      <button id="qNext" class="primary" type="button" style="display:none">다음</button>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="quizResult" class="box center" style="display:none">
+      <h2>결과</h2>
+      <p class="big"><b id="rScore"></b>점</p>
+      <p id="rInfo" class="muted"></p>
+      <div id="rWrong"></div>
+      <button id="retry" class="primary" type="button">다시 도전</button>
+    </section>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script>
+/* 포켓몬 실루엣 퀴즈 - 1단계 */
+const IMG = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+const ROUNDS = 10;
+
+const names = ["이상해씨", "이상해풀", "이상해꽃", "파이리", "리자드", "리자몽", "꼬부기", "어니부기", "거북왕", "캐터피", "단데기", "버터플", "뿔충이", "딱충이", "독침붕", "구구", "피죤", "피죤투", "꼬렛", "레트라", "깨비참", "깨비드릴조", "아보", "아보크", "피카츄", "라이츄", "모래두지", "고지", "니드런♀", "니드리나", "니드퀸", "니드런♂", "니드리노", "니드킹", "삐삐", "픽시", "식스테일", "나인테일", "푸린", "푸크린", "주뱃", "골뱃", "뚜벅쵸", "냄새꼬", "라플레시아", "파라스", "파라섹트", "콘팡", "도나리", "디그다", "닥트리오", "나옹", "페르시온", "고라파덕", "골덕", "망키", "성원숭", "가디", "윈디", "발챙이", "슈륙챙이", "강챙이", "캐이시", "윤겔라", "후딘", "알통몬", "근육몬", "괴력몬", "모다피", "우츠동", "우츠보트", "왕눈해", "독파리", "꼬마돌", "데구리", "딱구리", "포니타", "날쌩마", "야돈", "야도란", "코일", "레어코일", "파오리", "두두", "두트리오", "쥬쥬", "쥬레곤", "질퍽이", "질뻐기", "셀러", "파르셀", "고오스", "고우스트", "팬텀", "롱스톤", "슬리프", "슬리퍼", "크랩", "킹크랩", "찌리리공", "붐볼", "아라리", "나시", "탕구리", "텅구리", "시라소몬", "홍수몬", "내루미", "또가스", "또도가스", "뿔카노", "코뿌리", "럭키", "덩쿠리", "캥카", "쏘드라", "시드라", "콘치", "왕콘치", "스타유", "아쿠스타", "마임맨", "스라크", "루주라", "에레브", "마그마", "쁘사이저", "켄타로스", "잉어킹", "갸라도스", "라프라스", "메타몽", "이브이", "샤미드", "쥬피썬더", "부스터", "폴리곤", "암나이트", "암스타", "투구", "투구푸스", "프테라", "잠만보", "프리져", "썬더", "파이어", "미뇽", "신뇽", "망나뇽", "뮤츠", "뮤"]; // 한글 이름 (인덱스 + 1 = 도감 번호)
+let quiz = null;  // 현재 퀴즈 진행 상태
+let best = 0;
+try { best = JSON.parse(localStorage.getItem("best")) || 0; } catch (e) { best = 0; }
+
+/* ---------- 유틸 ---------- */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const allIds = () => names.map((_, i) => i + 1);
+
+/* ---------- 퀴즈 진행 ---------- */
+function startQuiz() {
+  quiz = { i: 0, score: 0, combo: 0, maxCombo: 0, wrong: [], order: shuffle(allIds()).slice(0, ROUNDS), locked: false };
+  $("#quizStart, #quizResult").hide();
+  $("#quizPlay").fadeIn(200);
+  nextQuestion();
+}
+
+function nextQuestion() {
+  const id = quiz.order[quiz.i];
+  quiz.cur = id;
+  quiz.locked = false;
+  const others = shuffle(allIds().filter(n => n !== id)).slice(0, 3);
+
+  $("#qNo").text(`${quiz.i + 1} / ${ROUNDS}`);
+  $("#qScore").text(`${quiz.score}점`);
+  $("#qCombo").text(quiz.combo > 1 ? `🔥 ${quiz.combo}연속 정답!` : "");
+  $("#qImg").addClass("sil").attr("src", IMG(id)).hide().fadeIn(200);
+
+  $("#qOpts").empty();
+  shuffle([id, ...others]).forEach(n => {
+    $("<button>", { class: "opt", type: "button", "data-id": n }).text(names[n - 1]).appendTo("#qOpts");
+  });
+  $("#qMsg").attr("class", "status").text("이 포켓몬은 누구일까요?");
+  $("#qNext").hide();
+}
+
+function answer($btn) {
+  if (quiz.locked) return;
+  quiz.locked = true;
+  const pick = +$btn.data("id");
+  const correct = pick === quiz.cur;
+
+  $("#qOpts .opt").prop("disabled", true).filter(`[data-id=${quiz.cur}]`).addClass("right");
+  $("#qImg").removeClass("sil").fadeTo(120, 0.4).fadeTo(350, 1); // 실루엣 공개 효과
+
+  if (correct) {
+    quiz.combo++;
+    quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo);
+    const gain = 10 + Math.min(quiz.combo - 1, 4) * 2; // 연속 정답 보너스
+    quiz.score += gain;
+    $("#qMsg").attr("class", "status ok").text(`정답! +${gain}점`);
+  } else {
+    quiz.combo = 0;
+    quiz.wrong.push(quiz.cur);
+    $btn.addClass("wrong");
+    $("#qMsg").attr("class", "status bad").text(`오답! 정답은 '${names[quiz.cur - 1]}'이에요.`);
+  }
+  $("#qScore").text(`${quiz.score}점`);
+  $("#qNext").text(quiz.i + 1 >= ROUNDS ? "결과 보기" : "다음 문제").fadeIn(150);
+}
+
+function endQuiz() {
+  const newBest = quiz.score > best;
+  if (newBest) {
+    best = quiz.score;
+    try { localStorage.setItem("best", JSON.stringify(best)); } catch (e) {}
+  }
+  $("#bestScore").text(best);
+  $("#rScore").text(quiz.score);
+  $("#rInfo").text(`${ROUNDS - quiz.wrong.length}/${ROUNDS} 정답 · 최대 ${quiz.maxCombo}연속` + (newBest ? " · 🎉 최고 기록!" : ""));
+
+  const $w = $("#rWrong").empty();
+  if (quiz.wrong.length) $w.append($("<p>", { class: "muted", style: "width:100%;margin:0" }).text("오답 노트"));
+  quiz.wrong.forEach(id => {
+    $w.append($("<figure>").append($("<img>", { src: IMG(id), alt: names[id - 1] }), $("<figcaption>").text(names[id - 1])));
+  });
+  $("#quizPlay").hide();
+  $("#quizResult").fadeIn(250);
+}
+
+/* ---------- 초기화 · 이벤트 ---------- */
+function init() {
+  $("#status").hide();
+  $("#bestScore").text(best);
+  $("#quizStart").fadeIn(200);
+}
+
+$(function () {
+  $("#startQuiz, #retry").on("click", startQuiz);
+  $("#qOpts").on("click", ".opt", function () { answer($(this)); });
+  $("#qNext").on("click", () => { quiz.i++; quiz.i >= ROUNDS ? endQuiz() : nextQuestion(); });
+  $("#qImg").on("error", () => {
+    $("#qMsg").attr("class", "status error").text("이미지를 불러오지 못했어요. 다음 문제로 넘어가세요.");
+    quiz.locked = true;
+    $("#qNext").show();
+  });
+  init();
+});
+  </script>
+</body>
+</html>
