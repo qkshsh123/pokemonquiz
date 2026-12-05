@@ -49,6 +49,7 @@ button{cursor:pointer}
 .stage{background:radial-gradient(circle,#ffe8a3,#f5c24c);border-radius:12px;margin:14px 0;padding:10px}
 .stage img{width:100%;max-height:300px;aspect-ratio:1;object-fit:contain;display:block;transition:filter .5s}
 .stage img.sil{filter:brightness(0)}
+.stage img.no-anim{transition:none} /* [수정] 다음 문제에서 전환 효과 제거 */
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .opt{padding:14px;font-weight:700}
 .opt:hover:not(:disabled){border-color:var(--gold)}
@@ -213,7 +214,12 @@ function nextQuestion() {
   $("#qNo").text(`${quiz.i + 1} / ${quiz.total}`);
   $("#qScore").text(`${quiz.score}점`);
   $("#qCombo").text(quiz.combo > 1 ? `🔥 ${quiz.combo}연속 정답!` : "");
-  $("#qImg").addClass("sil").attr("src", IMG(id)).hide().fadeIn(200);
+  /* [수정] 실루엣 노출 버그 수정 시작 */
+  const $img = $("#qImg");
+  $img.stop(true, true).addClass("sil no-anim").css("opacity", 0); // 전환 없이 바로 실루엣으로 만들고 숨김
+  $img.off("load.q").one("load.q", () => $img.fadeTo(200, 1));      // 새 이미지가 다 로드된 뒤에 표시
+  $img.attr("src", IMG(id));
+  /* [수정] 끝 */
   $("#qOpts").empty();
   shuffle([id, ...others]).forEach(n => $("<button>", { class: "opt", type: "button", "data-id": n }).text(names[n - 1]).appendTo("#qOpts"));
   $("#qMsg").attr("class", "status").text("이 포켓몬은 누구일까요?");
@@ -225,7 +231,7 @@ function answer($btn) {
   quiz.locked = true;
   const correct = +$btn.data("id") === quiz.cur;
   $("#qOpts .opt").prop("disabled", true).filter(`[data-id=${quiz.cur}]`).addClass("right");
-  $("#qImg").removeClass("sil").fadeTo(120, 0.4).fadeTo(350, 1); // 실루엣 공개 효과
+  $("#qImg").removeClass("sil no-anim") /* [수정] no-anim 추가 */.fadeTo(120, 0.4).fadeTo(350, 1); // 실루엣 공개 효과
   if (correct) {
     quiz.combo++; quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo);
     const gain = 10 + Math.min(quiz.combo - 1, 4) * 2; // 연속 정답 보너스
