@@ -98,6 +98,12 @@ button{cursor:pointer}
         <h2>이 포켓몬은 누구?</h2>
         <p>실루엣만 보고 이름을 맞혀보세요.<br>연속 정답이면 보너스 점수! 도감에서 연습한 타입만 골라서 풀 수도 있어요.</p>
         <p><select id="quizType" aria-label="퀴즈 범위"><option value="">전체 151마리</option></select></p>
+        <!-- [수정] 문제 수 선택 -->
+        <p><select id="quizCount" aria-label="문제 수">
+          <option value="5">5문제</option><option value="10" selected>10문제</option><option value="15">15문제</option>
+          <option value="20">20문제</option><option value="25">25문제</option><option value="30">30문제</option>
+          <option value="151">151문제 (전부)</option>
+        </select></p>
         <p class="muted">최고 점수 <b id="bestScore">0</b>점</p>
         <button id="startQuiz" class="primary" type="button">시작하기</button>
       </div>
@@ -200,7 +206,7 @@ function loadPicks() {
 function startQuiz() {
   const t = $("#quizType").val();
   const pool = allIds().filter(id => !t || TYPES[id - 1].includes(t));
-  const total = Math.min(10, pool.length);
+  const total = Math.min(+$("#quizCount").val(), pool.length); // [수정] 선택한 문제 수 (범위가 작으면 그 수만큼)
   quiz = { i: 0, total, score: 0, combo: 0, maxCombo: 0, wrong: [], order: shuffle(pool).slice(0, total), locked: false };
   $("#quizStart, #quizResult").hide();
   $("#quizPlay").fadeIn(200);
