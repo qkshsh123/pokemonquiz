@@ -12,3 +12,5 @@
 
 ## 사용 기술
 HTML / CSS / JavaScript, jQuery, Swiper.js, Chart.js
+## 참고
+이 프로젝트는 수업 과제로 만든 비공식 팬 프로젝트이며 Nintendo, Game Freak, Creatures와 무관합니다. 포켓몬의 이름과 이미지는 각 권리자의 소유입니다. 이미지 출처: PokéAPI.
